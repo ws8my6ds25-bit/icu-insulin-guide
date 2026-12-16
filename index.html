@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123b5d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><title>Insulin Infusion Calculator</title>
+<style>
+:root{color-scheme:light;--navy:#123b5d;--blue:#176b9b;--bg:#f3f6f9;--ink:#172b3a;--muted:#637585;--line:#d9e2e9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:520px;margin:0 auto;padding:18px 0 32px}.top{background:linear-gradient(135deg,#123b5d,#176b9b);color:#fff;border-radius:22px;padding:22px 20px;margin-bottom:16px}.eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;opacity:.8}.top h1{font-size:24px;margin:7px 0 5px}.top p{margin:0;font-size:14px;opacity:.9}
+.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 4px 14px #17364b0a}.label{display:block;font-weight:700;font-size:14px;margin:0 0 8px}.field{width:100%;border:1.5px solid #cbd8e2;border-radius:12px;padding:14px;font-size:20px;background:#fff;color:var(--ink);outline:none}.field:focus{border-color:var(--blue);box-shadow:0 0 0 3px #176b9b20}.hint{font-size:12px;color:var(--muted);margin:7px 0 0}.scales{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.scale{border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:13px 5px;font-weight:700;color:var(--ink);font-size:14px}.scale[aria-pressed="true"]{background:#e8f3fa;border-color:var(--blue);color:#07517e}.result{display:none}.result.show{display:block}.result .big{font-size:38px;font-weight:800;letter-spacing:-1px;margin:5px 0}.unit{font-size:14px;color:var(--muted)}.result.ok{border:2px solid #8bc4df}.result.stop{border:2px solid #d64b42;background:#fff5f4}.result.stop .big{font-size:21px;line-height:1.3;color:#a3231b;letter-spacing:0}.result.warn{border:2px solid #d5a13c;background:#fff9ec}.result.warn .big{font-size:18px;line-height:1.35;letter-spacing:0}.notice{font-size:12px;line-height:1.5;color:#5e4a1e;background:#fff7e6;border:1px solid #f0d79a;padding:12px;border-radius:12px;margin-top:14px}.foot{font-size:11px;line-height:1.5;color:var(--muted);text-align:center;padding:8px 10px}.reset{width:100%;border:0;background:#e8eef3;color:#24445b;border-radius:12px;padding:13px;font-size:15px;font-weight:700;margin-top:12px}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="eyebrow">Clinical reference tool</div><h1>Insulin Infusion Calculator</h1><p>Continuous IV insulin · mmol/L · U/hour</p></header>
+<section class="panel"><label class="label" for="glucose">Blood glucose (mmol/L)</label><input class="field" id="glucose" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Contoh: 12.5"><p class="hint">Masukkan bacaan gula darah terkini.</p></section>
+<section class="panel"><div class="label">Pilih insulin scale</div><div class="scales" id="scales"></div><p class="hint">Pilih scale yang diarahkan dalam preskripsi / protokol pesakit.</p></section>
+<section class="panel result" id="result" aria-live="polite"><div class="label" id="resultTitle">Kadar insulin</div><div class="big" id="resultValue">—</div><div class="unit" id="resultUnit"></div></section>
+<div class="notice"><strong>Peringatan keselamatan:</strong> Alat ini menyalin jadual dalam gambar yang dibekalkan sahaja. Ia bukan arahan preskripsi dan tidak menggantikan protokol hospital, semakan jururawat kedua atau pengesahan doktor. Sahkan bacaan, scale, kepekatan larutan, pam infusi dan kadar pada carta asal sebelum sebarang tindakan klinikal. Jangan masukkan maklumat pengenalan pesakit.</div>
+<button class="reset" id="reset" type="button">Reset</button>
+<p class="foot">Rujuk carta Continuous Intravenous Insulin Infusion asal di tempat kerja. Sebarang percanggahan atau julat yang tiada dalam jadual perlu dirujuk kepada doktor / protokol hospital.</p>
+</main>
+<script>
+const rows=[
+ {min:22.000001,max:Infinity,label:">22",rates:[3,4,5,6,7,8,10,11]},
+ {min:18,max:21.9,label:"18–21.9",rates:[2.5,3.5,4,5,6,6,8,9]},
+ {min:14,max:17.9,label:"14–17.9",rates:[2,3,3,4,5,5,6,7]},
+ {min:12,max:13.9,label:"12–13.9",rates:[1.5,2.5,2.5,3,4,4,4,5]},
+ {min:10,max:11.9,label:"10–11.9",rates:[1,2,2,2,3,3,3,4]},
+ {min:8,max:9.9,label:"8–9.9",rates:[1,1.5,1.5,1.5,2,2,2.5,3]},
+ {min:6,max:7.9,label:"6–7.9",rates:[.5,1,1,1,1.5,1.5,2,2]},
+ {min:5,max:5.9,label:"5–5.9",rates:[.5,.5,.5,.5,1,1,1.5,1.5]}
+];
+let selectedScale=0;
+const scaleBox=document.getElementById('scales');
+for(let i=1;i<=8;i++){const b=document.createElement('button');b.type='button';b.className='scale';b.textContent='Scale '+i;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{selectedScale=i;[...scaleBox.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(j+1===i)));calculate()});scaleBox.appendChild(b)}
+const glucose=document.getElementById('glucose'), result=document.getElementById('result'), title=document.getElementById('resultTitle'), value=document.getElementById('resultValue'), unit=document.getElementById('resultUnit');
+function show(kind,t,v,u=''){result.className='panel result show '+kind;title.textContent=t;value.textContent=v;unit.textContent=u}
+function calculate(){const raw=glucose.value;if(raw===''){result.className='panel result';return}const g=Number(raw);if(!Number.isFinite(g)||g<0){show('warn','Input tidak sah','Masukkan bacaan mmol/L yang sah.');return}if(g<5){show('stop','Arahan dalam jadual','STOP IV INFUSION AND INFORM DOCTOR','Jangan gunakan kalkulator untuk menentukan tindakan lain. Ikut protokol hospital.');return}if(!selectedScale){show('warn','Pilih scale dahulu','Pilih Scale 1 hingga Scale 8.');return}if(g>=22 && g<=22.000001){show('warn','Julat tidak dinyatakan','Bacaan 22.0 mmol/L tidak diperincikan dalam jadual yang dibekalkan. Semak carta asal / protokol dan rujuk doktor.');return}const row=rows.find(r=>g>=r.min&&g<=r.max);if(!row){show('warn','Julat tidak dinyatakan','Tiada kadar untuk bacaan ini dalam jadual. Semak carta asal / protokol dan rujuk doktor.');return}show('ok','Kadar pada jadual · '+row.label+' mmol/L',String(row.rates[selectedScale-1]),'U/hour · Scale '+selectedScale+' — sahkan dengan carta asal sebelum digunakan.');}
+glucose.addEventListener('input',calculate);document.getElementById('reset').addEventListener('click',()=>{glucose.value='';selectedScale=0;[...scaleBox.children].forEach(x=>x.setAttribute('aria-pressed','false'));result.className='panel result';glucose.focus()});
+</script><script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
+}
+</script>
+</body></html>
